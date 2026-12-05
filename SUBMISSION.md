@@ -4,7 +4,7 @@
 - **Candidate Name:** ZOYA ALI
 - **Institution & Roll Identifier:** VIT BHOPAL - 23BAI10171
 - **GitHub Repository Link:** https://github.com/Ali-Zoya/voiceguard-ai-safety
-- **Target Commit Hash:** Pending until the approved commit is created. The full SHA will be written here before push and reported with `git rev-parse HEAD`.
+- **Target Commit Hash:** a767f6bf1d0a18ed8e67244475022c34fb5d2bf5
 
 ## 1. Problem Definition
 Autonomous voice agents in financial collections and loan servicing must obey strict regulatory and safety rules (RBI Fair Practices Code, PCI/PII protection, consent/DND, and non-coercive conduct). At **100,000 daily calls** (~1M+ turns/day), manual QA (<2% sampling) misses tail-risk breaches, while naive LLM-only auditing incurs prohibitive latency/cost, non-determinism, and prompt-injection risk. VoiceGuard continuously audits transcripts and metadata against deterministic invariants and contextual safety rubrics.
