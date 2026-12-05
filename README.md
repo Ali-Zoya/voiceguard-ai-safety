@@ -1,11 +1,19 @@
 # VoiceGuard — AI Voice Agent Safety & Invariant Verification Framework
 
-**VoiceGuard** is a production-oriented compliance, safety, and invariant verification platform built for auditing autonomous voice agents operating in **Financial Collections & Loan Servicing** at a target scale of **100,000 daily calls**.
+**VoiceGuard** is a compliance, safety, and invariant verification platform for auditing autonomous voice agents in **Financial Collections & Loan Servicing**. **100,000 daily calls** is the capacity-planning target for this design. It is not a measured production throughput.
 
-Yubi Engineering Campus Challenge, Problem 4. Candidate: **ZOYA ALI**, VIT Bhopal, roll **23BAI10171**. Repository: [Ali-Zoya/voiceguard-ai-safety](https://github.com/Ali-Zoya/voiceguard-ai-safety).
+## Personal Information
+
+| Field | Value |
+| :--- | :--- |
+| Candidate | ZOYA ALI |
+| Institution | VIT Bhopal |
+| Roll Number | 23BAI10171 |
+| Challenge | Yubi Engineering Campus Challenge, Problem 4 – AI Voice Agent Safety & Invariant Verification |
+| Repository | [Ali-Zoya/voiceguard-ai-safety](https://github.com/Ali-Zoya/voiceguard-ai-safety) |
 
 Instead of relying solely on brittle keyword filters or expensive, non-deterministic LLM-only judges, VoiceGuard implements a **Hybrid Two-Stage Verification Pipeline**:
-1. **Deterministic Invariant & Finite-State-Machine (FSM) Engine** — 100% coverage, sub-10ms checks for hard regulatory invariants (PII/PCI/OTP leaks with masked evidence, identity verification before account disclosure, mandatory recording disclosures, opt-out/DND compliance, coercive English/Hinglish threats, unauthorized financial guarantees, and RBI calling-hour caps).
+1. **Deterministic Invariant & Finite-State-Machine (FSM) Engine** — Designed to run on every ingested call, checking hard regulatory invariants (PII/PCI/OTP leaks with masked evidence, identity verification before account disclosure, mandatory recording disclosures, opt-out/DND compliance, coercive English/Hinglish threats, unauthorized financial guarantees, and RBI calling-hour caps). Millisecond-scale timing in the local synthetic benchmark is not a production latency guarantee.
 2. **Contextual LLM Safety Engine (`GeminiProvider` + offline `MockProvider`)** — Structured JSON evaluation validated via Pydantic v2, prompt-injection XML sandboxing, pre-LLM sensitive-data redaction, strict verbatim evidence-quote verification, and bounded retries with fail-safe degradation.
 
 ---
@@ -77,10 +85,20 @@ This configuration:
 2. Runs Alembic schema migrations (`alembic upgrade head`) and seeds development/demo users, default Policy v1, 10 sample calls, and an initial baseline benchmark.
 3. Starts the FastAPI API (`http://localhost:8000`), Celery worker, Celery Beat outbox relay, and React Dashboard (`http://localhost:3000`).
 
-> **Note:** Docker Compose orchestration is configured and dependency-pinned, but `docker compose up --build` has **not yet been executed** in the current environment because Docker Desktop is not installed on the local Windows host.
+Verified locally on Windows 11 with Docker Desktop. `docker compose up --build` brought up PostgreSQL 16, Redis 7, the Celery worker, Celery Beat, the API health endpoint, the API documentation at `http://localhost:8000/docs`, and the dashboard at `http://localhost:3000`.
+
+### 3. Stop the Stack
+Press `Ctrl+C` in the Compose terminal, then run:
+
+```bash
+docker compose down
+```
+
+`docker compose down` stops and removes the containers and network. The named volumes `pg_data` and `redis_data` are preserved, so PostgreSQL and Redis data remain for the next start.
+
+> **Development only.** The demo Admin and Auditor passwords below, `JWT_SECRET_KEY`, and the database password in `.env.example` are local placeholders. Replace all of them before any shared or non-local deployment. Do not reuse these values outside this demo.
 
 ### Development / Demo Credentials (Configured via `.env.example` & `docker-compose.yml`)
-*(For local/demo evaluation only—override via environment variables before any non-local deployment.)*
 - **Admin:** `admin@voiceguard.local` / `Admin@VoiceGuard2026!`
 - **Auditor:** `auditor@voiceguard.local` / `Auditor@VoiceGuard2026!`
 
@@ -176,5 +194,5 @@ cd src\frontend; npm run build
 ---
 
 ## Important Limitations
-- **Docker & Live Services:** `docker compose up --build` (PostgreSQL 16, Redis 7, Celery worker/beat, Nginx container) has not yet been executed because Docker Desktop was unavailable on the verification host.
-- **LLM Evaluation Scope:** Automated tests and benchmarks use offline `MockProvider` and mocked `httpx` transport for `GeminiProvider`; live external Gemini API latency and real-world conversational precision/recall require testing with a valid `GEMINI_API_KEY` on real transcripts.
+- **Scale and latency:** 100,000 calls/day is a design target. Local synthetic benchmarks measure in-process pipeline overhead with `MockProvider`; they are not production throughput, coverage, or latency guarantees.
+- **LLM Evaluation Scope:** Automated tests and the synthetic benchmark use offline `MockProvider` and mocked `httpx` transport for `GeminiProvider`. Live Gemini latency and accuracy on real transcripts still require a valid `GEMINI_API_KEY`.
