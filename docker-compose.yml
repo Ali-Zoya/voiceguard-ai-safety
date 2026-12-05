@@ -1,0 +1,160 @@
+services:
+  postgres:
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    container_name: voiceguard-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-voiceguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-voiceguard_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-voiceguard}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-voiceguard} -d ${POSTGRES_DB:-voiceguard}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    container_name: voiceguard-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voiceguard-migrate
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard_secret}@postgres:5432/${POSTGRES_DB:-voiceguard}
+      DATABASE_SYNC_URL: postgresql+psycopg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard_secret}@postgres:5432/${POSTGRES_DB:-voiceguard}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-voiceguard-dev-jwt-secret-change-in-production-32bytes}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@voiceguard.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@VoiceGuard2026!}
+      AUDITOR_EMAIL: ${AUDITOR_EMAIL:-auditor@voiceguard.local}
+      AUDITOR_PASSWORD: ${AUDITOR_PASSWORD:-Auditor@VoiceGuard2026!}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+    command: >
+      sh -c "alembic upgrade head && python -m voiceguard.db.seed"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voiceguard-api
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard_secret}@postgres:5432/${POSTGRES_DB:-voiceguard}
+      DATABASE_SYNC_URL: postgresql+psycopg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard_secret}@postgres:5432/${POSTGRES_DB:-voiceguard}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CELERY_TASK_ALWAYS_EAGER: ${CELERY_TASK_ALWAYS_EAGER:-false}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-voiceguard-dev-jwt-secret-change-in-production-32bytes}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      DEFAULT_AUDIT_MODE: ${DEFAULT_AUDIT_MODE:-HYBRID_FULL}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@voiceguard.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@VoiceGuard2026!}
+      AUDITOR_EMAIL: ${AUDITOR_EMAIL:-auditor@voiceguard.local}
+      AUDITOR_PASSWORD: ${AUDITOR_PASSWORD:-Auditor@VoiceGuard2026!}
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voiceguard-worker
+    command: >
+      celery -A voiceguard.workers.celery_app:celery_app worker
+      --loglevel=info
+      --queues=fast_eval,llm_eval,default
+      --concurrency=4
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard_secret}@postgres:5432/${POSTGRES_DB:-voiceguard}
+      DATABASE_SYNC_URL: postgresql+psycopg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard_secret}@postgres:5432/${POSTGRES_DB:-voiceguard}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-voiceguard-dev-jwt-secret-change-in-production-32bytes}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      DEFAULT_AUDIT_MODE: ${DEFAULT_AUDIT_MODE:-HYBRID_FULL}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voiceguard-beat
+    command: >
+      celery -A voiceguard.workers.celery_app:celery_app beat
+      --loglevel=info
+      --schedule=/tmp/celerybeat-schedule
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard_secret}@postgres:5432/${POSTGRES_DB:-voiceguard}
+      DATABASE_SYNC_URL: postgresql+psycopg://${POSTGRES_USER:-voiceguard}:${POSTGRES_PASSWORD:-voiceguard_secret}@postgres:5432/${POSTGRES_DB:-voiceguard}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./src/frontend
+      dockerfile: Dockerfile
+    container_name: voiceguard-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pg_data:
+  redis_data:

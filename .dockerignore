@@ -1,0 +1,50 @@
+# Version control
+.git
+.gitignore
+
+# Python virtual environments & caches
+.venv
+venv
+__pycache__
+**/__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Frontend dependencies & build outputs
+node_modules
+**/node_modules
+dist
+**/dist
+build
+**/build
+
+# Environment files (preserve .env.example)
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Logs & temporary files
+*.log
+logs
+*.tmp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode
+.idea
+*.iml

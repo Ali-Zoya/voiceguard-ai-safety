@@ -1,0 +1,36 @@
+# Core Web Framework
+fastapi==0.115.12
+uvicorn[standard]==0.34.3
+python-multipart==0.0.20
+
+# Validation & Settings
+pydantic==2.12.5
+pydantic-settings==2.12.0
+email-validator==2.2.0
+
+# Database & Migrations
+SQLAlchemy==2.0.46
+alembic==1.15.2
+asyncpg==0.31.0
+psycopg[binary]==3.2.13
+aiosqlite==0.21.0
+greenlet==3.2.4
+
+# Background Processing & Broker
+celery==5.5.2
+redis==5.3.0
+
+# HTTP Client & Resilience
+httpx==0.28.1
+tenacity==9.1.4
+
+# Auth & Security
+PyJWT==2.9.0
+bcrypt==4.3.0
+
+# Observability
+prometheus-client==0.21.1
+
+# Testing
+pytest==8.3.5
+pytest-asyncio==0.26.0
